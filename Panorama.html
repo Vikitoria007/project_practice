@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Музей — виртуальный тур</title>
+    <script src="pannellum.js"></script>
+    <link rel="stylesheet" href="pannellum.css"/>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        #panorama { width: 100vw; height: 100vh; }
+
+        body {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+
+        .custom-museum-hotspot {
+            width: 26px !important;
+            height: 26px !important;
+            background: none !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        .custom-museum-hotspot::before {
+            content: "i" !important;   
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 32px !important; 
+            height: 32px !important;
+            background-color: #2e7d32 !important; 
+            border: 2px solid #ffffff !important; 
+            border-radius: 50% !important;
+            color: #ffffff !important; 
+            font-family: "Georgia", "Times New Roman", serif !important; 
+            font-size: 18px !important;
+            font-weight: bold !important;
+            text-align: center !important;
+            line-height: 30px !important; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3) !important;
+            transition: all 0.2s ease-in-out !important;
+        }
+        
+
+        .nav-arrow {
+            width: 70px !important;
+            height: 70px !important;
+            background: none !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        .nav-arrow::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 64px;
+            height: 64px;
+            margin: -32px 0 0 -32px;
+            background: rgba(46, 125, 50, 0.85);
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.55);
+            transition: all 0.2s ease;
+            animation: navPulse 2s infinite;
+        }
+
+
+        .nav-arrow::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 26px;
+            height: 26px;
+            background: #ffffff; 
+            transform: translate(-50%, -50%);
+            transition: all 0.2s ease;
+
+            clip-path: polygon(
+                50% 0%,       
+                100% 100%,    
+                50% 75%,      
+                0% 100%      
+            );
+        }
+
+        .nav-arrow.arrow-up::after    { transform: translate(-50%, -50%) rotate(0deg); }
+        .nav-arrow.arrow-down::after  { transform: translate(-50%, -50%) rotate(180deg); }
+        .nav-arrow.arrow-left::after  { transform: translate(-50%, -50%) rotate(-90deg); }
+        .nav-arrow.arrow-right::after { transform: translate(-50%, -50%) rotate(90deg); }
+
+        .nav-arrow:hover::before {
+            background: #1b5e20;
+            transform: scale(1.15);
+        }
+
+        @keyframes navPulse {
+            0%, 100% { box-shadow: 0 6px 18px rgba(0,0,0,0.55), 0 0 0 0 rgba(46,125,50,0.7); }
+            50%      { box-shadow: 0 6px 18px rgba(0,0,0,0.55), 0 0 0 18px rgba(46,125,50,0); }
+        }
+        
+
+        .custom-museum-hotspot:hover::before {
+            background-color: #1b5e20 !important; 
+            transform: translate(-50%, -50%) scale(1.1) !important; 
+        }
+
+
+        #modal-overlay-close {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: 1004;
+            display: none; 
+        }
+
+        #museum-side-panel {
+            position: absolute;
+            top: 40px;
+            right: 40px; 
+            width: 320px;
+            background: rgba(14, 35, 18, 0.95); 
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 20px;
+            padding: 22px;
+            color: #ffffff; 
+            z-index: 1005;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            opacity: 0;
+            visibility: hidden;
+            transform: translateX(30px);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #museum-side-panel.open {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(0);
+        }
+
+        .panel-img {
+            width: 100%;
+            height: 190px;
+            object-fit: cover;
+            border-radius: 14px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .panel-title { font-size: 18px; font-weight: 700; margin-bottom: 10px; letter-spacing: 0.2px; }
+        .panel-desc { 
+            font-size: 14px; 
+            line-height: 1.5; 
+            color: rgba(255, 255, 255, 0.9); 
+            
+            max-height: 240px;        
+            overflow-y: auto;        
+            padding-right: 8px;     
+        }
+
+        .panel-desc::-webkit-scrollbar {
+            width: 6px;
+        }
+        .panel-desc::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+        .panel-desc::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+        }
+        .panel-desc::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="panorama"></div>
+
+    <div id="modal-overlay-close" onclick="closeSidePanel()"></div>
+    
+    <div id="museum-side-panel">
+        <img id="panel-picture" class="panel-img" src="" alt="Экспонат">
+        <div id="panel-caption" class="panel-title">Название</div>
+        <div id="panel-description" class="panel-desc">Описание</div>
+    </div>
+
+    <script>
+        var viewer = pannellum.viewer('panorama', {
+            "default": {
+                "firstScene": "scene4",
+                "sceneFadeDuration": 250,
+                "autoLoad": true,
+                "showControls": true,
+                "showFullscreenCtrl": false,
+                "showZoomCtrl": true,
+                "mouseZoom": true,
+                "draggable": true,          
+                "touchPanSpeed": 1.0,
+                "hotSpotDebug": false //режим разработчика 
+            },
+            "scenes": {
+                "scene4":  { "panorama": "perfect_panorama4.jpg",
+                    "hotSpots": [
+                        {
+                            "pitch": 13.5, 
+                            "yaw": -157.8, 
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot", 
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Канюк Buteo buteo", 
+                                    "<b>Отряд:</b> Соколообразные, сем. Ястребиные.<br><br>" +
+                                    "Обитатель лесной и лесостепной зоны. Охотится на открытых пространствах, " +
+                                    "и поэтому предпочитает леса, изобилующие полянами и опушками. " +
+                                    "Основное место в питании занимают грызуны.<br><br>" +
+                                    "Канюк обладает прекрасным зрением, которое позволяет " +
+                                    "ему разглядеть в траве зелёного кузнечика с высоты более 100 метров.",
+                                    "images/kanuk.png" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -12.3,    
+                            "yaw": 84.9,     
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Большой кроншнеп Numenius araquata", 
+                                    "<b>Отряд:</b> Ржанкообразные, сем. Бекасовые.<br><br>" +
+                                    "Один из самых крупных куликов. Широко распространен в " +
+                                    "лесной и лесостепной зонах, однако почти везде " +
+                                    "довольно редок. Занесен в Красную книгу. Как и другие кулики, " +
+                                    "птица перелетная. В Московской области встречается в основном " +
+                                    "на пролете.",
+                                    "images/curlew4.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -16.0,   
+                            "yaw": 94.0,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Еж обыкновенный или европейский. " +
+                                    "Erinaceus europaeus",
+                                    "<b>Отряд:</b> Насекомоядные, сем. Ежовые.<br><br>" +
+                                    "Обитает в различных ландшафтах, отдавая предпочтение лиственным и смешанным " +
+                                    "лесам с подлеском. Ведет сумеречный и ночной образ жизни. " +
+                                    "Зиму проводит в спячке. В пище преобладают насекомые.<br><br>" +
+                                    "Мало восприимчив к ядам. Укушенный ядовитой змеей, отделывается, как правило, " +
+                                    "лишь легким недомоганием, но иногда погибает.",
+                                    "images/hedgehog.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -24.1, "yaw": -43.0,
+                            "type": "scene",
+                            "sceneId": "scene5",
+                            "cssClass": "nav-arrow arrow-up", 
+                            "createTooltipFunc": function() {}
+                        },
+                        {
+                            "pitch": -25.2, "yaw": 27.8,
+                            "type": "scene",
+                            "sceneId": "scene18",
+                            "cssClass": "nav-arrow arrow-up",
+                            "createTooltipFunc": function() {}
+                        }
+                    ]
+                 },
+                "scene5":  { "panorama": "perfect_panorama5.jpg",
+                    "hotSpots": [
+                        {
+                            "pitch": 3.5, 
+                            "yaw": 118.7, 
+                            "type": "info", 
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Глухарь Tetrao urogallus", 
+                                    "<b>Отряд:</b> Курообразные, сем. Тетеревиные.<br><br>" +
+                                    "Обитатель глухих, чаще всего сосновых лесов, окраин верховых болот. Летом питается" +
+                                    " травянистыми растениями и ягодами, зимой" +
+                                    " - преимущественно хвоей.<br><br>" +
+                                    "Глухари регулярно заглатывают мелкие камешки, которые " +
+                                    "выполняют роль жерновов для перетирания грубой пищи.",
+                                    "images/capercaillie.jpg" 
+                                ); 
+                            }
+                        }, 
+                        {
+                            "pitch": -26.4, 
+                            "yaw": 151.0, 
+                            "type": "info", 
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Лисица обыкновенная Vulpes vulpes", 
+                                    "<b>Отряд:</b> Хищные, сем. Псовые.<br><br>" +
+                                    "Обитает практически повсюду, избегая сплошных лесных массивов. Питается грызунами," +
+                                    " зайцами, птицами, насекомыми, падалью, ягодами. Для вывеления потомства роет глубокие норы, " +
+                                    " или занимает чужие, например, барсучьи.<br><br>" +
+                                    "Лисицы обычно не охотятся рядом со своим логовом, поэтому утки-пеганки иногда благополучно выводят птенцов " +
+                                    "в ответвлениях лисьих нор.",
+                                    "images/fox.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -14.6, 
+                            "yaw": 170.4, 
+                            "type": "info", 
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Ондатра Ondatra zibethricus", 
+                                    "<b>Отряд:</b> Грызуны, сем. Полевковые.<br><br>" +
+                                    "Населяет берега водоемов с зарослями тростника, рогоза и камыша. Укрывается в норах, вырытых" +
+                                    " в высоких берегах, которые строит сама или " +
+                                    "отбирает у выхухоли.<br><br>" +
+                                    "Родина ондатры - Северная Америка. В начале нашего столетия ондатру успешно акклиматизировали" +
+                                    " в Западной Европе, а с 1928 года и в нашей стране.",
+                                    "images/ondatra.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -30.9, 
+                            "yaw": 176.3, 
+                            "type": "info", 
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Заяц-русак Lepus europaerus", 
+                                    "<b>Отряд:</b> Зайцеобразные, сем. Зайцы.<br><br>" +
+                                    "Тяготеет к открытому ландшафту. На лесных территориях чаще встречается по опушкам, " +
+                                    "вырубкам и гарям. Летом питается в основном травянистыми растениями, зимой переходит на веточный корм и " +
+                                    "кору деревьев. Активен преимущественно " +
+                                    "в темное время суток. В южных частях своего ареала " +
+                                    "может приносить до 3-4 пометов за год.",
+                                    "images/hare.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -24.3, 
+                            "yaw": -97.9, 
+                            "type": "info", 
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Барсук Males males", 
+                                    "<b>Отряд:</b> Хищные, сем. Куньи.<br><br>" +
+                                    "Предпочитает смешанные леса по холмам, с большим количеством оврагов и долинами " +
+                                    "небольших ручьев, где роет сложные разветленные системы нор. Ведет ночной образ жизни. " +
+                                    "Всеяден: поедает насекомых, слизней, лягушек, мышевидных грызунов; использует и растительную пищу. К концу лета, осени, " +
+                                    "когда созревают плоды и ягоды также включает их в свой рацион. К осени " +
+                                    "накапливает много жира и впадает в спячку.",
+                                    "images/badger.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -7.0, 
+                            "yaw": -160.2, 
+                            "type": "info", 
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Глухарь Tetrao urogallus (самка)", 
+                                    "<b>Отряд:</b> Курообразные, сем. Тетеревиные.<br><br>" +
+                                    "Обитатель глухих, чаще сосновых лесов, окраин верховых болот. " +
+                                    "Летом питается травянистыми растениями и ягодами, " +
+                                    "зимой - преимущественно хвоей.<br><br>" +
+                                    "Самцы и самки у многих куриных сильно отличаются внешне. Такое явление называется половым диморфизмом." +
+                                    "Самки глухаря насиживают кладку и им необходима пестрая покровительственная окраска.",
+                                    "images/capercaillie_fem.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -29.5, 
+                            "yaw": -153.0, 
+                            "type": "info", 
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Крот обыкновенный, или европейский Talpa europaea", 
+                                    "<b>Отряд:</b> Насекомоядные, сем. Кротовые.<br><br>" +
+                                    "Обитает по всей Европе, в средней полосе России, на юге и в Сибири - ареал доходит до реки Лена. " +
+                                    "Предпочитает лиственные и смешанные леса с рыхлой почвой, охотно держится на полянах, опушками, лугах, заходит на огороды и в парки, " +
+                                    "при необходимости хорошо плавает. Большую часть жизни обыкновенный крот проводит под землей, прокладывая сложную систему ходов.<br><br>" +
+                                    "Многие черты строения крота - результат приспособления к рытью почвы. Его шерстка густая и короткая, а волоски растут вверх, что позволяет ему продвигаться в норках в любом направлении. Шея " +
+                                    "сильно укорочена, морда приплюснута, оканчивается хоботком. Зрение развито слабо. Конечности короткие, приспособлены к рытью земли, передние развиты больше задних. Рацион кротов состоит " +
+                                    "из беспозвоночных животных, которые встречаются в земле либо на поверхности. Основной корм - дождевые черви.<br><br>" +
+                                    "Кроты приносят пользу сельскому и лесному хозяйству, уничтожая личинок жуков-вредителей и разрыхляя почву.", 
+                                    "images/mole.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -0.6,    
+                            "yaw": -74.4,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Бражник мертвая голова Acherontia atropos", 
+                                    "Самый крупный бражник, изредка залетающий в Среднюю полосу, вплоть до Карелиии. " +
+                                    "В основном распространен в более южных районах (юг Европейской части, Африка, Малая Азия). На спине " +
+                                    "бабочки характерный рисунок, напоминающий череп, откуда и пошло ее название. Лет в " +
+                                    "июне-июле и сентябре-октябре, активна ночью. Интересна тем, что при сильном возбуждении, способна издавать звуки. " +
+                                    "Гусеницы очень крупные (до 15 см.) с хвостовым рогом, развиваются на пасленовых (в т.ч. картофеле), также на малине, бересклете.",
+                                    "images/Acherontia_atropos.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 12.0,    
+                            "yaw": -73.8,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Бородатая неясыть Strix nebulosa", 
+                                    "<b>Отряд:</b> Совообразные, сем. Совиные.<br><br>" +
+                                    "Очень крупная сова с размахом крыла до полутора метров. Большеголовая, дымчато-серая без " +
+                                    "рыжих тонов, лицевой диск выражен хорошо, на нем видны характерные концентрические круги и черная «борода». Способна легко добывать грызунов под снегом на глубине 50 и " +
+                                    "более см. Активна в сумерках и в дневное время. Держится в древесных насаждениях, охотится чаще на открытых местах.<br><br>" +
+                                    "Гнездится в основном в перестойной тайге с болотами, гарями, пустошами, иногда в горных лесах от Кольского п-ова до гор " +
+                                    "Приморья, зимой изредка появляется в Средней полосе. Яйца откладывает в старые гнезда ястребов и канюков.",
+                                    "images/Strix_nebulosa.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 4.8,    
+                            "yaw": -67.5,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Вяхирь Columba polumbus", 
+                                    "<b>Отряд:</b> Голубинообразные, сем. Голубиные.<br><br>" +
+                                    "Крупный лесной голубь. Гнездится на деревьях, гнездо - рыхлая постройка из тонких веток. " +
+                                    "Кладка почти всегда состоит из двух яиц. " +
+                                    "Голос - громкое характерное гудение.<br><br>" +
+                                    "Птенцов вяхирь выкармливает «голубиным молочком», " +
+                                    "которое выделяется из зоба родителей.",
+                                    "images/pigeon.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 13.7,    
+                            "yaw": 140.7,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Кукша Cractes infaustus", 
+                                    "<b>Отряд:</b> Воробьинообразные, сем. Врановые.<br><br>" +
+                                    "Обитает в елово-лиственничной и кедрово-лиственной тайге.. Зимой совершает небольшие кочевки в " +
+                                    "поисках пищи. Питается как животной, так и растительной пищей. " +
+                                    "Разносит семена лесных растений, особенно кедра.<br><br>" +
+                                    "Кукши иногда начинают насиживание при температуре минус 30 градусов. " +
+                                    "В это время птица так плотно сидит на гнезде, что ее можно трогать руками.",
+                                    "images/kuksha.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -11.2,    
+                            "yaw": 150.8,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Серая куропатка Perdix perdix", 
+                                    "<b>Отряд:</b> Курообразные, сем. Фазановые.<br><br>" +
+                                    "Встречается в лесах разных типов, перемежающихся с полянами, вырубками, " +
+                                    "болотцами, а также в безлесых пространствах. Питается семенами и побегами растений, " +
+                                    "ягодами, насекомыми. Оседла, и лишь в суровые зимы откочевывает несколько к югу.<br><br>" +
+                                    "Зимой на ночевке птицы располагаются так, " +
+                                    "что образуют тесный круг головами наружу.",
+                                    "images/partridge.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 6.8,    
+                            "yaw": -170.1,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Крапивник Troglodytes troglodytes (у гнезда)", 
+                                    "<b>Отряд:</b> Воробьинообразные, сем. Крапивниковые.<br><br>" +
+                                    "Одна из самых мелких наших птиц. Держится по оврагам, вывалам и " +
+                                    "обширным буреломам, иногда у воды. Насекомоядная перелетная птица. Самец весной " +
+                                    " начинает строить сразу несколько гнезд, самка появляется позже, выбирает одно из гнезд, " +
+                                    "которое достраивается в нем и происходит выведение потомства. Другие гнезда " +
+                                    "самец использует для отдыха (спальные гнезда).",
+                                    "images/wren.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -12.4, "yaw": -37.9,
+                            "type": "scene",
+                            "sceneId": "scene7",
+                            "cssClass": "nav-arrow arrow-up", 
+                            "createTooltipFunc": function() {}
+                        },
+                        {
+                            "pitch": -23.5, "yaw": 50.0,
+                            "type": "scene",
+                            "sceneId": "scene4",
+                            "cssClass": "nav-arrow arrow-up",
+                            "createTooltipFunc": function() {}
+                        }
+                    ]
+                 },
+                "scene7":  { "panorama": "perfect_panorama7.jpg",  
+                    "hotSpots": [
+                        {
+                            "pitch": 14.5,    
+                            "yaw": -153.6,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Ремез Remiz pendulinus (гнездо)", 
+                                    "<b>Отряд:</b> Воробьинообразные, сем. Ремезовые.<br><br>" +
+                                    "Ремез обычно гнездится по берегам водоемов в прибрежных зарослях деревьев, кустарников и тростника. " +
+                                    "Чаще всего гнездо-рукавичка располагается на концах поникших над водой ветвей деревьев и кустарников на высоте 3-5 м. " +
+                                    "На сооружение сложного гнезда пара затрачивает не менее двух недель. " +
+                                    "Строительным материалом служат в основном растительные волокна и растительный " +
+                                    "пух, реже используется шерсть и пух птиц.<br><br>" +
+                                    "Фото: Serg18041944 / Wikimedia Commons / CC BY 4.0",
+                                    "images/remez_nest.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 14.6,    
+                            "yaw": -133.8,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Вальдшнеп Scopolax rusticola", 
+                                    "<b>Отряд:</b> Ржанкообразные, сем. Бекасовые.<br><br>" +
+                                    "Населяет сырые, чаще лиственные и смешанные леса с зарастающими " +
+                                    "вырубками, болотцами, мелкими ручьями. Питается " +
+                                    "дождевыми червями, насекомыми и их личинками. " +
+                                    "Очень скрытен, ведет ночной образ жизни, " +
+                                    "днем отсиживается в различных укрытиях.",
+                                    "images/woodcock.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 4.2,    
+                            "yaw": -124.4,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Зяблик Fringilla coelebs", 
+                                    "<b>Отряд:</b> Воробьинообразные, сем. Вьюрковые.<br><br>" +
+                                    "Обитает в лесах всех типов. Питается преимущественно растительной " +
+                                    "пищей - семенами и плодами растений. Свое аккуратное гнездо, замаскированное " +
+                                    "кусочками лишайников и бересты, выстланное конским " +
+                                    "волосом, перьями и шерстью, располагает невысоко на деревьях.",
+                                    "images/zyablik.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 22.9,    
+                            "yaw": -114.0,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Малый пестрый дятел Dendrocopos minor", 
+                                    "<b>Отряд:</b> Дятлообразные, сем. Дятловые.<br><br>" +
+                                    "Гнездится в лесах и парках по всей лесной зоне, " +
+                                    "выдалбливая дупла в тонких гнилых стволах. " +
+                                    "Питается в основном древесными насекомыми.<br><br>" +
+                                    "Зимой малого пестрого дятла можно увидеть в стайках синиц, которые следуют за ним, собирая насекомых в кусочках " +
+                                    "коры, осыпающейся, когда дятел долбит деревья.",
+                                    "images/woodpecker.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -22.8,    
+                            "yaw": -126.1,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Выхухоль русская Desmana moshata", 
+                                    "<b>Отряд:</b> Насекомоядные, сем. Выхухоли.<br><br>" +
+                                    "Обитает в заросших пойменных озерах и речных заводях с пространствами открытой воды. " +
+                                    "Питается моллюсками, водными насекомыми, пиявками и лягушками, реже корневищами растений. " +
+                                    "Строит в берегах длинные норы с подводным входом.<br><br>" +
+                                    "Выхухоль вполне мирно уживается с бобрами и даже живет иногда в бобровых " +
+                                    "хатках, строя для себя отдельную «комнату»<br><br>" + 
+                                    "Источник изображения: Фото Rémih распространяется на условиях лицензии CC BY-SA 4.0»", //сделать шрифт меньше + вставить ссылки на лицензию 
+                                    "images/desman.jpg",
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -36.1,    
+                            "yaw": -102.0,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Енотовидная собака Nyctereutes procyonoides", 
+                                    "<b>Сем.</b> Псовые.<br><br>" +
+                                    "В России первоначально водилась только в Уссурийском крае и в южной части Амурской области. " +
+                                    "С 1926 по 1957 г. около 10 тыс. енотовидных собак выпустили в 76 областях бывшего СССР. В Азиатской части " +
+                                    "они не прижились, но в Европейской части быстро распространились. Излюбленные места обитания - влажные луга с " +
+                                    "заболоченными низинами, заросшие поймы рек и приречные леса с густым подлеском. " + 
+                                    "В выборе жилья неприхотлива. Плодовита. Всеядна.<br><br>" +
+                                    "В случае опасности предпочитает притворяться мертвой. Единственный " +
+                                    "представитель семейства псовых, залегающий на зиму в спячку.",
+                                    "images/racoondog.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -11.7,    
+                            "yaw": -70.8,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Бобр Castor fiber", 
+                                    "<b>Отряд:</b> Грызуны, сем. Бобры.<br><br>" +
+                                    "Населяет поймы лесных малых и средних рек. Летом кормится корневищами травянистых растений, " +
+                                    "на зиму заготавливает ветки деревьев. Подгрызая деревья, строит из них системы плотин и запруд. " +
+                                    "«Бобровые ландшафты» отличаются высоким разнообразием животных и растений.<br><br>" +
+                                    "Осину диаметром 10-12 см бобр валит и разделывает за одну ночь, так что к " +
+                                    "утру на месте работы зверька остается лишь пенек и кучка стружек.",
+                                    "images/bober.jpg"
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 9.4,    
+                            "yaw": -73.9,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Зеленушка Carduelis chloris", 
+                                    "<b>Отряд:</b> Воробьинообразные, сем. Вьюрковые.<br><br>" +
+                                    "Гнездится в лесах (преимущественно в смешанных и лиственных) в " +
+                                    "Европейской части России и на Кавказе. Питается " +
+                                    "растительной пищей, семенами и плодами растений. " +
+                                    "Гнездо строит на дереве или кусте. Осенью и зимой встречается стайками, " +
+                                    "часто вместе с другими вьюрковыми и воробьями.",
+                                    "images/greenbird.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -26.0,    
+                            "yaw": -50.7,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Заяц-беляк Lepus timidus (в летнем меху)", 
+                                    "<b>Отряд:</b> Зайцеобраные, сем. Зайцы.<br><br>" +
+                                    "Обитатеть глухих лесов, окраин верховых болот. Летом " +
+                                    "питается травянистыми растениями и ягодами, зимой преимущественно хвоей. " +
+                                    "В отличие от русака, беляк меняет цвет меха " +
+                                    "по сезонам. Снежно-белый он только зимой, " +
+                                    "летом же он становится серого цвета.",
+                                    "images/brown_hare.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 4.8,    
+                            "yaw": -44.5,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Свиристель обыкновенный Bombicilla garrulus", 
+                                    "<b>Отряд:</b> Воробьинообразные, сем. Свиристелевые.<br><br>" +
+                                    "Гнездится в разреженных хвойных и смешанных лесах, на зарастающих гарях и " +
+                                    "вырубках, небольшими колониями. Питается ягодами и плодами, птенцов выкармливает " +
+                                    "насекомыми, личинками, ягодами и молодыми побегами. " +
+                                    "Зимой широко кочуют, появляясь большими стаями в городах, " +
+                                    "особенно в годы урожая рябины.",
+                                    "images/bombicilla_garrulus.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 9.4,    
+                            "yaw": -41.5,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Дрозд-рябинник Turdus pilaris", 
+                                    "<b>Отряд:</b> Воробьинообразные, сем. Дроздовые.<br><br>" +
+                                    "Обитает в светлых лесах и парках повсюду в лесной зоне и лесостепи, гнездится небольшими колониями до 20-30 пар. " +
+                                    "Зимой кочует по югу страны. В основном насекомояден, но " +
+                                    "поедает также ягоды и семена.<br><br>" +
+                                    "Гнездо рябинника легко отличить от гнезд других дроздов по большому количеству " +
+                                    "глиняной обмазки, придающей конструкции дополнительную прочность.",
+                                    "images/turdus_pilaris.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 3.1, 
+                            "yaw": -30.5,     
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Осиное гнездо", 
+                                    "Процесс создания гнезда очень интересен. Осы начинают строить гнездо после зимней спячки. Они жвалами соскребают волокна мертвой древесины " +
+                                    "с ветки и смешивают их со своей слюной, получая массу наподобие папье-маше. Затем они делают тонкие, как папиросная бумага, полоски, по одной порции " +
+                                    "добавляя массу по нижнему краю медленно растущего шара. Цвет бумаги может быть " +
+                                    "белым, коричневым или серым - в зависимости от вида древесины.<br><br>" +
+                                    "Бумажное гнездо очень тонкое, но оно не растворяется дождем. Температура " +
+                                    "внутри гнезда круглый год держится на уровне 30°C.",
+                                    "images/beenest.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 7.9,    
+                            "yaw": -9.7,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Рысь Felis lynx", 
+                                    "<b>Отряд:</b> Хищные, сем. Кошки.<br><br>" +
+                                    "Отдает предпочтение глухим, сильно захламленным темнохвойным лесам. " +
+                                    "Отлично лазает по скалам и деревьям и прекрасно плавает. Основа питания " +
+                                    "зайцы-беляки, питается также другими другими животными от полевок и птиц до молодых лосей.<br><br>" +
+                                    "В среднем рыси удается поймать одного зайца в четыре дня, " +
+                                    "причем девять попыток из десяти оказываются неудачными.",
+                                    "images/felis_lynx.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -21.2, "yaw": 44.4,
+                            "type": "scene",
+                            "sceneId": "scene6",
+                            "cssClass": "nav-arrow arrow-up",
+                            "createTooltipFunc": function() {}
+                        },
+                        {
+                            "pitch": -14.0, "yaw": 139.7,
+                            "type": "scene",
+                            "sceneId": "scene5",
+                            "cssClass": "nav-arrow arrow-up",
+                            "createTooltipFunc": function() {}
+                        }
+                    ]
+                 },
+                "scene6":  { "panorama": "perfect_panorama6.jpg",
+                    "hotSpots": [
+                        {
+                            "pitch": -12.4,    
+                            "yaw": -142.3,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Рябчик Bonasa bonasia", 
+                                    "<b>Отряд:</b> Курообразные, сем. Тетеревиные.<br><br>" +
+                                    "Гнездится по долинам лесных речек и ручьев, предпочитает леса с густым подлеском. " +
+                                    "Питается растительной пищей, летом травянистыми растениями, семенами и ягодами, " +
+                                    "зимой - почками, сережками и побегами деревьев.<br><br>" +
+                                    "В зимнее время птицы много времени проводят, зарывшись в снег и " +
+                                    "выходя наружу только для кормежки.",
+                                    "images/grouse.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 15.0,    
+                            "yaw": -129.8,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Кедровка Nucifraga caryocatactes", 
+                                    "<b>Отряд:</b> Воробьинообразные, сем. Врановые.<br><br>" +
+                                    "Распространена по всей лесной зоне, в лесотундре, лесостепи и в горах. " +
+                                    "Предпочитает еловые, кедровые и кедрово-стланиковые леса. Основная " +
+                                    "пища семена, ели, сосны, насекомые.<br><br>" +
+                                    "Кедровка птица любопытная и, наверное, поэтому любит сидеть " +
+                                    "на вершинах деревьев, откуда открывается хороший обзор.",
+                                    "images/kedrovka.jpg"
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 22.0,    
+                            "yaw": -107.8,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Летяга (Pteromys volans)", 
+                                    "<b>Отряд:</b> Грызуны, сем. Беличьи.<br><br>" +
+                                    "Этот небольшой зверек имеет мягкий шелковистый мех, очень крупные глаза и кожистую перепонку вдоль тела. " +
+                                    "Характерная особенность - способность к пассивному полету. Предпочитает слабонарушенные леса, с большим количеством " +
+                                    "дуплистых деревьев. Питается преимущественно почками деревьев, молодой листвой, хвоей, молодыми побегами и соцветиями.<br><br>" +
+                                    "Летяга может планировать на расстояние до 50 метров. Обычно летяга прыгает с высоты " +
+                                    "20-30 метров и планирует к следующему дереву.<br><br>" + 
+                                    "Источник изображения: Фото Tokumi / Свободное использование",
+                                    "images/flying_squirrel.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -18.8,    
+                            "yaw": -90.3,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Заяц-беляк Lepus timidus (в зимнем меху)", 
+                                    "<b>Отряд:</b> Зайцеобразные, сем. Зайцы.<br><br>" +
+                                    "Обитатель глухих, чаще сосновых лесов, окраин верховых болот. " +
+                                    "Летом питается травянистыми растениями и ягодами, " +
+                                    "зимой - преимущественно хвоей.<br><br>" +
+                                    "Зайцы оказывают влияние на рост, развитие и расселение лесных растений, а сами " +
+                                    "являются важным кормом для хищников - рысей, лисиц, беркутов и филинов.",
+                                    "images/white_hare.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -15.5,    
+                            "yaw": -81.5,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Белая куропатка Lagopus lagopus (в зимнем пере)", 
+                                    "<b>Отряд:</b> Курообразные, сем. Тетеревиные.<br><br>" +
+                                    "Населяет северные тундры, проникая с севера в лесную зону и лесостепь. Обитатель " +
+                                    "кустарниковых и моховых болот. Питается растительной пищей: почками, побегами, сережками. " +
+                                    "Служит основной пищей кречета, белой совы и других хищников.<br><br>" +
+                                    "Для этого вида характерен сезонных диморфизм. Летом птица имеет пеструю окраску, а зимой она снежно-белая. " +
+                                    "Лапы белой куропатки широкие и густо оперены вплоть до пальцев, " +
+                                    "в результате чего птица не проваливается в снег.", 
+                                    "images/white_bird.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 34.9,    
+                            "yaw": -86.8,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Кузница дятла (большой пестрый дятел). Dendrocopos major",
+                                    "<b>Отряд:</b> Дятлообразные, сем. Дятловые.<br><br>" +
+                                    "«Кузница» дятла - следы жизнедеятельности (место зимней кормежки) большого пестрого дятла. " +
+                                    "Дятел облюбовывает какое-либо (часто сухое) дерево и выдалбливает в нем отверстия " +
+                                    "для фиксации шишек и извлечения из них семян.<br><br>" +
+                                    "Как правило, дятел пользуется такой «кузницей» в течение " +
+                                    "всего зимнего периода.",
+                                    "images/woodpecker_forge.jpg" 
+                                ); 
+                            } 
+                        },
+                        {
+                            "pitch": 19.6,    
+                            "yaw": -81.9,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Большой пестрый дятел Dendrocopos major", 
+                                    "<b>Отряд:</b> Дятлобразные, сем. Дятловые.<br><br>" +
+                                    "Обитает в лесах всех типов, предпочитая старолесья, где много старых и сухих деревьев. " +
+                                    "Зимой питается семенами хвойных деревьев, летом - древесными насекомыми. Гнезда устраивает в " +
+                                    "дуплах, которые выдалбливает сам в рухлявых деревьях.<br><br>" +
+                                    "Весной дятел часто пьет березовый сок, оставляя на стволах " +
+                                    "аккуратные ряды маленьких отверстий в бересте.",
+                                    "images/bright_woodpecker.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 28.8,    
+                            "yaw": -82.2,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Большая синица Parus major", 
+                                    "<b>Отряд:</b> Воробьинообразные, сем. Синицевые.<br><br>" +
+                                    "Гнездится в лесах разных типов, обычно в дуплах. " +
+                                    "Чаще других синиц поселяется рядом с человеком в поселках и городских парках. " +
+                                    "Питается в основном насекомыми и семенами растений. В зимнее время кочует " +
+                                    "небольшими стайками вместе с другими синицами.",
+                                    "images/parus_major.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 1.0,    
+                            "yaw": -67.1,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Обыкновеная белка Sciurus vulgaris", 
+                                    "<b>Отряд:</b> Грызуны, сем. Белки.<br><br>" +
+                                    "Обитает в высокоствольных лесах всех типов, ведет древесный образ жизни. Питается " +
+                                    "растительными кормами (семенами, ягодами, грибами) с добавлением животных (насекомые, яйца птиц). " +
+                                    "Осенью запасает шишки, грибы и орехи, чтобы пользоваться ими зимой.<br><br>" +
+                                    "Часть семян из беличьих запасов может прорасти. Тем самым белки " +
+                                    "способствуют разрастанию леса.",
+                                    "images/squirrel.jpg" 
+                                ); 
+                            }
+                        }, 
+                        {
+                            "pitch": 6.0,    
+                            "yaw": -69.3,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Обыкновеная белка Sciurus vulgaris (гайно)", 
+                                    "<b>Отряд:</b> Грызуны, сем. Белки.<br><br>" +
+                                    "Встречаются белки в высокоствольных лесах всех типов, ведут древесный образ жизни. " +
+                                    "Питаются растительными кормами (семенами, ягодами, грибами) с добавлением животных (насекомые, яйца птиц)." +
+                                    "Осенью запасают шишки, грибы и орехи. Белки могут жить и выводить свое потомство " +
+                                    "в дуплах деревьев или строить для этого специальные гнезда. " +
+                                    "Гнездо белки называется гайно.<br><br>" +
+                                    "Источник изображения: Общественное достояние / Wikimedia Commons",
+                                    "images/squirrel_nest.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 24.0,    
+                            "yaw": -34.0,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Ястреб-пепельник Accipiter nisus", 
+                                    "<b>Отряд:</b> Соколообразные, сем. Ястребиные.<br><br>" +
+                                    "Населяет разреженные леса самых разных типов, появляясь иногда и в поселках и городах. Питается " +
+                                    "мелкими птицами, изредка ловит крупных насекомых и грызунов. " +
+                                    "Охотится, делая стремительный бросок из засады.<br><br>" +
+                                    "Самки хищных птиц обычно крупнее самцов. " +
+                                    "У ястребов эта разница достигает полутора раз.",
+                                    "images/accipiter_nisus.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 14.5,    
+                            "yaw": -31.9,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Чечетка обыкновенная Acanthis flammea", 
+                                    "<b>Отряд:</b> Воробьинообразные, сем. Вьюрковые.<br><br>" +
+                                    "Распространена в тундре и тайге, где гнездится на кустах или " +
+                                    "низко на деревьях. Зимой кочует по всей стране. " +
+                                    "Питается растительной пищей.<br><br>" +
+                                    "Найдя березу с большим количеством сережек, чечетки облепляют ее и " +
+                                    "кормятся иногда по два-три дня на одном дереве.",
+                                    "images/acanthis_flammea.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -29.6,    
+                            "yaw": -75.8,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Рысь Felis lynx", 
+                                    "<b>Отряд:</b> Хищные, сем. Кошки.<br><br>" +
+                                    "Отдает предпочтение глухим, сильно захламленным темнохвойным лесам. " +
+                                    "Отлично лазает по скалам и деревьям и прекрасно плавает. Основа питания " +
+                                    "зайцы-беляки, питается также другими другими животными от полевок и птиц до молодых лосей.<br><br>" +
+                                    "В среднем рыси удается поймать одного зайца в четыре дня, " +
+                                    "причем девять попыток из десяти оказываются неудачными.",
+                                    "images/felis_lynx6.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -22.3, "yaw": 46.7,
+                            "type": "scene",
+                            "sceneId": "scene18",
+                            "cssClass": "nav-arrow arrow-up",
+                            "createTooltipFunc": function() {}
+                        },
+                        {
+                            "pitch": -22.5, "yaw": 135.7,
+                            "type": "scene",
+                            "sceneId": "scene7",
+                            "cssClass": "nav-arrow arrow-up",
+                            "createTooltipFunc": function() {}
+                        }
+                    ]
+                 },
+                "scene18": { 
+                    "panorama": "perfect_panorama18.jpg",
+                    "hotSpots": [
+                        {
+                            "pitch": -12.1,     
+                            "yaw": 87.5,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Большой кроншнеп Numenius araquata", 
+                                    "<b>Отряд:</b> Ржанкообразные, сем. Бекасовые.<br><br>" +
+                                    "Один из самых крупных куликов. Широко распространен в " +
+                                    "лесной и лесостепной зонах, однако почти везде " +
+                                    "довольно редок. Занесен в Красную книгу. Как и другие кулики, " +
+                                    "птица перелетная. В Московской области встречается в основном " +
+                                    "на пролете.",
+                                    "images/curlew.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 15.7,    
+                            "yaw": 81.4,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Ушастая сова Asio otus", 
+                                    "<b>Отряд:</b> Совообразные, сем. Совиные.<br><br>" +
+                                    "Гнездится на деревьях (в старых гнездах сорок, ворон и др.). Слошных " +
+                                    "лесных массивов избегает. Активна преимущественно ночью. Чередует поисковый полет с подкарауливанием. " +
+                                    "Пища - в основном мышевидные грызуны.<br><br>" +
+                                    "В осеннее время, на пролете и зимовках часто держится " +
+                                    "стайками в 5-10 и даже 50 особей.",
+                                    "images/owl.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 19.3,    
+                            "yaw": 11.8,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Сорока Pica pica", 
+                                    "<b>Отряд:</b> Воробьинообразные, сем. Врановые.<br><br>" +
+                                    "Широко распространена в лесах всех типов, предпочитая леса, перемежающиеся открытыми пространствами. Гнездо " +
+                                    "с крышей из веток строит на деревьях или в зарослях кустарников. Питается любой растительной и животной пищей, " +
+                                    "которую может найти.<br><br>" +
+                                    "Сороку очень привлекают блестящие на солнце предметы. В ее гнездах не раз находили украшения, " +
+                                    "ложки, даже золотые монеты и очки!",
+                                    "images/pica_pica.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": 27.3,    
+                            "yaw": 2.1,      
+                            "type": "info",
+                            "cssClass": "custom-museum-hotspot",
+                            "createTooltipFunc": hideDefaultTooltip,
+                            "clickHandlerFunc": function() { 
+                                showSidePanel(
+                                    "Сорока Pica pica (гнездо)", 
+                                    "<b>Отряд:</b> Воробьинообразные, сем. Врановые.<br><br>" +
+                                    "Широко растространена в лесах всех типов, предпочитая леса, перемеживающиеся " +
+                                    "открытыми пространствами. Гнездо с крышей из веток строит на деревьях или в " +
+                                    "зарослях кустарников, часто по берегам водоемов, в прибрежных ивняках. " +
+                                    "Крыша, вероятно, служит для маскировки яркой черно-белой птицы " +
+                                    "во время насиживания.",
+                                    "images/pica_pica_nest.jpg" 
+                                ); 
+                            }
+                        },
+                        {
+                            "pitch": -22.3, "yaw": 137.3,
+                            "type": "scene",
+                            "sceneId": "scene4",
+                            "cssClass": "nav-arrow arrow-up",
+                            "createTooltipFunc": function() {}
+                        },
+                        {
+                            "pitch": -29.2, "yaw": -43.3,
+                            "type": "scene",
+                            "sceneId": "scene6",
+                            "cssClass": "nav-arrow arrow-up",
+                            "createTooltipFunc": function() {}
+                        }
+                    ]
+                }
+            }
+        });
+
+        function createMuseumHotspot(hotSpotDiv, args) {
+            hotSpotDiv.classList.add('custom-museum-hotspot');
+            hotSpotDiv.addEventListener('click', function() {
+                showSidePanel(args.title, args.desc, args.img);
+            });
+        }
+
+        function showSidePanel(title, description, imageUrl) {
+            document.getElementById('panel-caption').innerText = title;
+            document.getElementById('panel-description').innerHTML = description;
+            document.getElementById('panel-picture').src = imageUrl;
+            
+            document.getElementById('museum-side-panel').classList.add('open');
+            document.getElementById('modal-overlay-close').style.display = 'block';
+        }
+
+        function closeSidePanel() {
+            document.getElementById('museum-side-panel').classList.remove('open');
+            document.getElementById('modal-overlay-close').style.display = 'none';
+        }
+
+        function hideDefaultTooltip(hotSpotDiv) {
+            hotSpotDiv.classList.add('custom-museum-hotspot');
+        }
+
+            
+    const exitZone = document.createElement('div');
+    exitZone.style.cssText = 'position:fixed;top:0;right:0;width:150px;height:150px;z-index:999999;background:transparent;';
+    document.body.appendChild(exitZone);
+
+    let holdTimer;
+
+    exitZone.addEventListener('touchstart', (e) => {
+        holdTimer = setTimeout(() => {
+            window.close(); 
+        }, 4000);
+    });
+
+    exitZone.addEventListener('touchend', () => {
+        clearTimeout(holdTimer);
+    });
+
+
+    </script>
+</body>
+</html>
+
